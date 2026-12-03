@@ -1,5 +1,7 @@
 # Sufficit Phone para iPhone
 
+O [plano de build iOS completo em Linux](PLAN-IOS-LINUX-FULL-APP.md) reúne o diagnóstico, as referências upstream e os checkpoints de implementação e teste.
+
 Base: `linphone-iphone` 6.2.4 (SDK via Swift Package), adaptado por
 `scripts/prepare-ios.py` (mesma ideia do Android: parte sempre do código
 original e aplica `ios/overlay`).
