@@ -33,3 +33,5 @@ A arquitetura e a plataforma dos executáveis foram verificadas com `lipo` e `vt
 Cópia local: `/mnt/workspaces/sufficit/artifacts/sufficit-phone-ios-820f7a884/SufficitPhone-0.1.0-1-unsigned.xcarchive.zip`. SHA-256: `de3d9d5ae8b831a092b5f8c513cceb495828f46c421ffc22d726bf9065c9d12b`. A cópia conferiu com o hash calculado no Mac e passou na verificação de integridade do ZIP.
 
 Para retomar a assinatura, confirmar na equipe Apple a configuração dos quatro App IDs e disponibilizar os perfis App Store compatíveis com a identidade instalada. Confirmar também a ficha do app no App Store Connect e revisar os entitlements e a configuração de telemetria antes de distribuir.
+
+Em 05/12/2026, a exportação local do archive foi testada com `xcodebuild -exportArchive -allowProvisioningUpdates`, método `app-store-connect`, destino `export` e equipe `3V4M2V36PY`. O Xcode retornou `No Accounts` e `No profiles` para os quatro App IDs (código 70). Nenhum IPA foi exportado. Na consulta de metadados do repositório do Phone não havia secrets ou variáveis Apple registradas nem um ambiente GitHub configurado.
