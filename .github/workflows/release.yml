@@ -1,6 +1,7 @@
 # Builds and publishes every client asset for a version tag.
-# Desktop jobs produce native installers; Android/iOS jobs currently produce
-# SDK packages because this repository does not contain mobile app projects.
+# Desktop jobs produce native installers. The Android APK is signed locally with
+# the release key (not stored in GitHub) and attached to the same release
+# afterwards; iOS has no signed IPA until the Apple credentials exist.
 name: Release
 
 on:
@@ -26,13 +27,9 @@ jobs:
     uses: ./.github/workflows/build-windows.yml
   macos:
     uses: ./.github/workflows/build-macos.yml
-  android:
-    uses: ./.github/workflows/build-android.yml
-  ios:
-    uses: ./.github/workflows/build-ios.yml
 
   publish:
-    needs: [linux, windows, macos, android, ios]
+    needs: [linux, windows, macos]
     runs-on: ubuntu-24.04
     steps:
       - name: Check out packaging scripts
@@ -133,12 +130,12 @@ jobs:
 
           ### Desktop clients
           - Windows: NSIS installer (x64)
-          - macOS: DMG (unsigned; use **Open** on first launch if required)
+          - macOS: DMG arm64 (Apple Silicon) e x86_64 (Intel), sem assinatura Apple (use **Abrir** no primeiro uso)
           - Linux: AppImage, Debian .deb, RPM .rpm and portable .tar.gz (x86_64)
 
-          ### Mobile packages
-          - Android: Linphone SDK AAR/ZIP packages (the repository currently has no Android app UI/APK project)
-          - iOS: simulator SDK ZIP (the repository currently has no signed iOS app/IPA project)
+          ### Celular
+          - Android: APK assinado (sufficit-phone-android-*.apk), anexado a esta release
+          - iOS: ainda sem IPA assinado (aguardando credenciais Apple / TestFlight)
 
           SHA-256 checksums for every asset are included in the SHA256SUMS file.
           NOTES
