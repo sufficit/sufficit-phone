@@ -6,11 +6,11 @@ name: Release
 
 on:
   push:
+    # Padrão único: uma tag por versão, 0.Y.Z ou 0.Y.Z-pilot, com todas as
+    # plataformas na mesma release. Sem prefixo "v" e sem tags por sistema.
     tags:
-      - '[0-9]*.[0-9]*.[0-9]*'
-      - '[0-9]*.[0-9]*.[0-9]*-*'
-      - 'v[0-9]*.[0-9]*.[0-9]*'
-      - 'v[0-9]*.[0-9]*.[0-9]*-*'
+      - '0.[0-9]*.[0-9]*'
+      - '0.[0-9]*.[0-9]*-pilot'
 
 permissions:
   actions: read
@@ -141,13 +141,15 @@ jobs:
           NOTES
           sed -i "s/@TAG@/${tag}/g" "$notes"
 
-          if [[ "$tag" == *-* ]]; then
-            pre=(--prerelease)
-          else
-            pre=()
+          if ! [[ "$tag" =~ ^0\.[0-9]+\.[0-9]+(-pilot)?$ ]]; then
+            echo "::error::Tag fora do padrão 0.Y.Z[-pilot]: $tag"; exit 1
           fi
+          # Pilot é o canal atual de distribuição: publica como release normal
+          # e marca Latest, para que o atualizador e a página apontem para ela.
+          pre=(--latest)
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --prerelease=false --latest
           else
             gh release create "$tag" "${pre[@]}" dist/* \
               --title "Sufficit Phone $tag" \
