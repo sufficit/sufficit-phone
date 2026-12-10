@@ -1,6 +1,7 @@
 # Sufficit Phone para iPhone
 
 O [plano de build iOS completo em Linux](PLAN-IOS-LINUX-FULL-APP.md) reúne o diagnóstico, as referências upstream e os checkpoints de implementação e teste.
+O [plano da primeira distribuição iOS](PLAN-IOS-FIRST-DISTRIBUTION.md) registra o archive de dispositivo, o estado do App Store Connect e o ponto de retomada.
 
 Base: `linphone-iphone` 6.2.4 (SDK via Swift Package), adaptado por
 `scripts/prepare-ios.py` (mesma ideia do Android: parte sempre do código
@@ -8,7 +9,7 @@ original e aplica `ios/overlay`).
 
 - Identificador: `com.sufficit.phone`; grupos `group.com.sufficit.phone.*`.
 - Nome exibido: Sufficit Phone; ícone B (`branding/icon/sufficit-phone-light.svg`).
-- Conta Apple Developer: a do Felipe Almeman (decisão de 30/10/2026).
+- Equipe Apple para publicação: Felipe Almeman (`3V4M2V36PY`), conforme a decisão vigente registrada no plano de distribuição.
 
 ## Pendências para assinar e distribuir (TestFlight)
 Na conta Apple (developer.apple.com / App Store Connect):
@@ -30,4 +31,4 @@ Na conta Apple (developer.apple.com / App Store Connect):
 - Disponibilidade (`SufficitPresence.swift`): "Disponível" / "Não perturbe" no menu lateral, enviada ao PBX pela API de presença do EndPoints (dispositivo `pjsip`); em "Não perturbe" o app também recusa chamadas que chegarem.
 
 ## A fazer
-Teste em aparelho real (validado só por compilação no CI, sem Mac/iPhone), assinatura/TestFlight e push APNs.
+Assinatura de distribuição, envio ao TestFlight e teste em iPhone real, incluindo chamadas com tela bloqueada via push APNs.

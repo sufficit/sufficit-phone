@@ -1,11 +1,35 @@
 # Primeira distribuição do Sufficit Phone para iPhone
 
-Objetivo: gerar e verificar o build de dispositivo do Sufficit Phone, distribuí-lo pelo TestFlight e preparar a disponibilidade pública no Brasil. Usar Xcode no Mac de CI como caminho imediato. O plano de build em Linux continua em [PLAN-IOS-LINUX-FULL-APP.md](PLAN-IOS-LINUX-FULL-APP.md).
+Distribuir o Sufficit Phone pelo TestFlight e depois pela App Store no Brasil. O caminho de assinatura é o Xcode no Mac de CI. O trabalho de compilação em Linux segue no [plano de build iOS em Linux](PLAN-IOS-LINUX-FULL-APP.md).
+
+**Decisão de publicação.** Por enquanto, publicar o Phone pela equipe **Felipe Almeman** (`3V4M2V36PY`). A Apple aceitou a solicitação de inscrição da Sufficit em 07/12/2026. O e-mail orientou a concluir o contrato e o pagamento. Em 09/12/2026, o portal da Apple ainda mostrava a associação da Sufficit como **Pendente**.
 
 1. Concluído — Preparar a fonte de um commit em diretório temporário no Mac autorizado, conferir a configuração de dispositivo e produzir o archive para iPhoneOS.
-2. Bloqueado pelos perfis de distribuição — Confirmar App IDs, entitlements e perfis de distribuição do Phone na equipe Apple indicada em [IOS.md](IOS.md). Assinar e verificar os produtos do archive.
-3. Pendente — Confirmar a ficha no App Store Connect, carregar o IPA no TestFlight e verificar o build processado. Testar login, provisionamento, chamadas e toque com tela bloqueada em iPhone.
+2. Bloqueado pelo acesso ao portal de assinatura — Confirmar os quatro App IDs e suas capacidades na equipe do Felipe, preparar os perfis App Store e gerar um IPA assinado.
+3. Parcial — O formulário de criação está liberado. Falta criar a ficha, carregar o IPA no TestFlight e verificar o build processado. Testar login, provisionamento, chamadas e toque com tela bloqueada em iPhone.
 4. Pendente — Completar a ficha, enviar para revisão e confirmar disponibilidade pública no Brasil após aprovação.
+
+## Retomada
+
+1. Em [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), abrir a equipe `3V4M2V36PY` com acesso autorizado. Pedir ao Felipe que confirme o acesso ou registre os IDs e gere os perfis se a sessão atual continuar bloqueada.
+2. Usar os quatro Bundle IDs da tabela abaixo. Antes de gerar os perfis, conferir as capacidades por target, o uso dos App Groups e o entitlement de filtragem de notificações descrito em **Evidência de assinatura**. Revisar também Firebase, Crashlytics e a configuração de APNs para chamadas. A configuração pretendida está em [IOS.md](IOS.md).
+3. Quando `com.sufficit.phone` aparecer na lista de IDs do pacote, criar a ficha **Sufficit Phone** em **Apps → Novo app** no [App Store Connect](https://appstoreconnect.apple.com/apps), na equipe Felipe Almeman. Conferir nessa ficha a versão e o número de build a usar no envio.
+4. Preparar o build de distribuição a partir do commit escolhido, assinar o app e as extensões com os perfis correspondentes, validar a assinatura do IPA e carregar no TestFlight. Registrar o processamento e os resultados em aparelho real antes de submeter à revisão.
+
+Para abrir uma nova sessão, use este pedido:
+
+> Retome a primeira distribuição iOS do Sufficit Phone pelo plano em `/mnt/sufficit/sufficit-phone/docs/PLAN-IOS-FIRST-DISTRIBUTION.md`. Use a equipe Felipe Almeman (`3V4M2V36PY`). Comece verificando o acesso aos App IDs e perfis e a disponibilidade de `com.sufficit.phone` no formulário Novo app.
+
+## Estado dos portais
+
+| Verificação | Evidência |
+| --- | --- |
+| App Store Connect inicial | A lista da equipe Felipe Almeman não mostrou uma ficha Sufficit Phone. **Apps → Novo app** abriu o modal **Atualização de contrato** e não exibiu o formulário. A página também mostrou um aviso sobre o contrato de apps pagos em **Negócios**. |
+| App Store Connect em 09/12/2026 | A extensão Genius confirmou a equipe Felipe Almeman e abriu o formulário **Novo app**. Após o carregamento, a lista **ID do pacote** não ofereceu `com.sufficit.phone`. A verificação não criou uma ficha. |
+| Apple Developer em 09/12/2026 | O link **Certificados, identificadores e perfis** do próprio formulário retornou `Unable to find a team with the given Team ID '6U897K34FM' to which you belong`. Esse ID difere de `3V4M2V36PY`. A sessão não conseguiu consultar nem registrar os IDs ou emitir perfis para a equipe do Felipe. |
+| CI do repositório | O [workflow iOS](../.github/workflows/build-ios-app.yml) gera um ZIP do app para simulador, sem assinatura. O archive ARM64 de dispositivo abaixo foi gerado separadamente no Mac de CI. |
+
+## Ambiente de compilação
 
 O host de CI respondeu com Xcode 26.6, SDK iPhoneOS 26.5 e 79 GiB livres. A compilação inicial usa o commit `820f7a884` e os valores padrão de versão e build (`0.1.0` e `1`). Esses valores servem ao archive local. A versão e o número para upload devem ser conferidos no App Store Connect.
 
@@ -36,6 +60,4 @@ Para retomar a assinatura, confirmar na equipe Apple a configuração dos quatro
 
 Em 05/12/2026, a exportação local do archive foi testada com `xcodebuild -exportArchive -allowProvisioningUpdates`, método `app-store-connect`, destino `export` e equipe `3V4M2V36PY`. O Xcode retornou `No Accounts` e `No profiles` para os quatro App IDs (código 70). Nenhum IPA foi exportado. Na consulta de metadados do repositório do Phone não havia secrets ou variáveis Apple registradas nem um ambiente GitHub configurado.
 
-A sessão de Hugo Deco no Chrome, consultada pela extensão Genius, abriu a lista de apps do App Store Connect da equipe de Felipe Almeman. A busca nessa lista não encontrou uma ficha com o nome Sufficit Phone. No portal Apple Developer, a mesma sessão recebeu `Access Unavailable` ao abrir `Certificates, Identifiers & Profiles`. A confirmação dos App IDs e a emissão dos perfis dependem de um usuário que consiga abrir essa área na equipe.
-
-A tentativa de abrir a criação de uma ficha em **Apps → Novo app** na equipe Felipe Almeman foi bloqueada pelo modal **Atualização de contrato**. A Apple exige que o titular revise e aceite o contrato atualizado do Programa Apple Developer no portal do titular para enviar novos apps. A página também indica atualização do contrato de apps pagos em **Negócios**. O formulário de criação não foi apresentado e nenhuma ficha foi criada.
+Na primeira consulta ao Apple Developer, a sessão havia retornado `Access Unavailable`. O erro observado em 09/12/2026 está registrado em **Estado dos portais**.
