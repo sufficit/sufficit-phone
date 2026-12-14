@@ -35,6 +35,17 @@ for rel in ['Shared.xcconfig', 'Linphone/Linphone.entitlements', 'Linphone/Info.
             'msgNotificationService/msgNotificationService.entitlements']:
     edit(rel, ids)
 
+# O filtro de notificacoes (com.apple.developer.usernotifications.filtering) exige liberacao
+# da Apple. Ate ela sair, fica fora do build; SUFFICIT_IOS_NOTIFICATION_FILTERING=1 o mantem.
+if os.environ.get('SUFFICIT_IOS_NOTIFICATION_FILTERING') != '1':
+    import re
+    ent = APP / 'msgNotificationService/msgNotificationService.entitlements'
+    t = ent.read_text()
+    t2 = re.sub(r'\s*<key>com\.apple\.developer\.usernotifications\.filtering</key>\s*<(true|false)\s*/>', '', t)
+    if t2 == t and 'usernotifications.filtering' in t:
+        raise SystemExit('nao consegui remover usernotifications.filtering (upstream mudou?)')
+    ent.write_text(t2)
+
 pbx = 'LinphoneApp.xcodeproj/project.pbxproj'
 edit(pbx, ids + [
     ('INFOPLIST_KEY_CFBundleDisplayName = Linphone;', 'INFOPLIST_KEY_CFBundleDisplayName = "Sufficit Phone";'),
