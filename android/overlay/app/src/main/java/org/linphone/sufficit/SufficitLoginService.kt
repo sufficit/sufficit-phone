@@ -45,6 +45,52 @@ class SufficitLoginService : Service() {
             }
         }
 
+        private const val DONE_CHANNEL_ID = "sufficit_login_done"
+        private const val DONE_NOTIFICATION_ID = 47624
+
+        /**
+         * Tappable "back to the app" notice for when Android refuses to bring the app to the front from the
+         * background (Android 10+ background activity start limits). A tap is a user gesture, so it always works.
+         */
+        fun notifyLoginDone(context: Context) {
+            try {
+                val manager = context.getSystemService(NotificationManager::class.java) ?: return
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    manager.createNotificationChannel(
+                        NotificationChannel(DONE_CHANNEL_ID, "Login Sufficit concluído", NotificationManager.IMPORTANCE_HIGH)
+                    )
+                }
+                val open = PendingIntent.getActivity(
+                    context,
+                    1,
+                    Intent(context, SufficitLoginActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    ),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                val notification = NotificationCompat.Builder(context, DONE_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.linphone_notification)
+                    .setContentTitle("Login concluído")
+                    .setContentText("Toque para voltar ao Sufficit Phone.")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(5 * 60 * 1000L)
+                    .build()
+                manager.notify(DONE_NOTIFICATION_ID, notification)
+            } catch (e: Exception) {
+                // Missing notification permission: the button on the browser page still leads back.
+                Log.w("$TAG Could not post the login-done notice: $e")
+            }
+        }
+
+        fun clearLoginDone(context: Context) {
+            try {
+                context.getSystemService(NotificationManager::class.java)?.cancel(DONE_NOTIFICATION_ID)
+            } catch (_: Exception) {}
+        }
+
         fun stop(context: Context) {
             try {
                 context.stopService(Intent(context, SufficitLoginService::class.java))
