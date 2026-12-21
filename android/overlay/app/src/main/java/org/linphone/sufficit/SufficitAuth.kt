@@ -373,6 +373,12 @@ object SufficitAuth {
                 return
             }
 
+            // The browser is in front and Chrome blocks the page's automatic jump back to the app when it was not
+            // started by a tap, so the user was left on "Login concluído" believing the login had hung
+            // (2026-12-21). Bring the app back from here, and leave a tappable notification for the Android
+            // versions that refuse an activity start from the background.
+            bringAppToFront()
+
             executor.execute {
                 if (attempt != loginAttempt) return@execute
                 val ok = tokenRequest(
@@ -476,13 +482,29 @@ object SufficitAuth {
         }
     }
 
+    private fun bringAppToFront() {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                appContext.startActivity(
+                    Intent(appContext, SufficitLoginActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    )
+                )
+            } catch (e: Exception) {
+                Log.w("$TAG Could not bring the app to the front: $e")
+            }
+            SufficitLoginService.notifyLoginDone(appContext)
+        }
+    }
+
     private fun callbackPage(): String =
         "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">" +
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
             "<title>Sufficit Phone</title></head>" +
             "<body style=\"font-family:sans-serif;text-align:center;padding:48px 16px\">" +
-            "<h2>Login concluído</h2><p>Volte ao Sufficit Phone para continuar.</p>" +
-            "<p><a href=\"$RETURN_INTENT\" style=\"display:inline-block;padding:12px 24px;" +
+            "<h2>Login concluído</h2><p>Toque no botão abaixo para voltar ao Sufficit Phone.</p>" +
+            "<p><a href=\"$RETURN_INTENT\" style=\"display:inline-block;padding:16px 32px;font-size:18px;" +
             "background:#0b5cad;color:#fff;border-radius:8px;text-decoration:none\">" +
             "Abrir o Sufficit Phone</a></p>" +
             "<p><a href=\"$RETURN_SCHEME://login\">Se o botão não funcionar, toque aqui</a></p>" +
