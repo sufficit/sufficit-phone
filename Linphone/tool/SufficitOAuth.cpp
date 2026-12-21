@@ -593,7 +593,7 @@ static void bringAppToFront() {
 		if (attached) AttachThreadInput(foregroundThread, currentThread, FALSE);
 #endif
 		// Where the OS still refuses the activation, at least ask for attention.
-		QGuiApplication::alert(window);
+		window->alert(0);
 		qInfo() << "[SufficitOAuth] window brought to front after the browser login";
 		return;
 	}
