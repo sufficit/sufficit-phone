@@ -1,0 +1,118 @@
+# Sufficit Phone para iPhone: archive assinado -> IPA -> TestFlight, em maquina do GitHub.
+# So roda manualmente e so na main: o repositorio e publico e este fluxo usa as credenciais da Apple.
+name: iOS TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versao exibida (X.Y.Z)
+        required: true
+        default: 0.2.9
+      upload:
+        description: Enviar ao TestFlight
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+jobs:
+  testflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      SUFFICIT_IOS_DISTRIBUTION: '1'
+      SUFFICIT_IOS_VERSION: ${{ inputs.version }}
+      SUFFICIT_IOS_BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+      SUFFICIT_IOS_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: false, persist-credentials: false }
+      - name: Prepare Sufficit Phone iOS sources
+        run: |
+          [[ "$SUFFICIT_IOS_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "versao invalida"; exit 1; }
+          python3 scripts/prepare-ios.py
+      - name: Resolve Swift packages
+        working-directory: build-ios-app
+        run: xcodebuild -resolvePackageDependencies -project LinphoneApp.xcodeproj -scheme Linphone -derivedDataPath ../dd
+      - name: Import certificate and profiles
+        env:
+          P12_B64: ${{ secrets.APPLE_DIST_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
+          PROFILES_B64: ${{ secrets.IOS_PROFILES_TGZ_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KC="$RUNNER_TEMP/sign.keychain-db"; KP=$(uuidgen)
+          printf %s "$P12_B64" | base64 -D > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 7200 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" login.keychain-db
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security find-identity -v -p codesigning "$KC" | grep -q 'Apple Distribution'
+          mkdir -p "$RUNNER_TEMP/profiles"
+          printf %s "$PROFILES_B64" | base64 -D | tar xz -C "$RUNNER_TEMP/profiles"
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$d"
+            for f in "$RUNNER_TEMP"/profiles/*.mobileprovision; do
+              u=$(security cms -D -i "$f" | plutil -extract UUID raw -o - -)
+              cp "$f" "$d/$u.mobileprovision"
+            done
+          done
+      - name: Archive
+        working-directory: build-ios-app
+        run: |
+          xcodebuild -version
+          xcodebuild -project LinphoneApp.xcodeproj -scheme Linphone -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ../dd \
+            -archivePath "$RUNNER_TEMP/phone.xcarchive" archive
+      - name: Export IPA
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, plistlib
+          b = 'com.sufficit.phone'; n = 'Sufficit Phone App Store'
+          profiles = {b: n}
+          profiles.update({f'{b}.{x}': f'{n} {x}' for x in ('linphoneExtension', 'msgNotificationService', 'intentsExtension')})
+          plistlib.dump({'method': 'app-store-connect', 'destination': 'export', 'signingStyle': 'manual',
+                         'signingCertificate': 'Apple Distribution', 'teamID': os.environ['SUFFICIT_IOS_TEAM_ID'],
+                         'provisioningProfiles': profiles, 'manageAppVersionAndBuildNumber': False, 'uploadSymbols': True},
+                        open(os.environ['RUNNER_TEMP'] + '/export.plist', 'wb'))
+          PY
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/phone.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/ipa"
+          mkdir "$RUNNER_TEMP/check"
+          ditto -x -k "$RUNNER_TEMP"/ipa/*.ipa "$RUNNER_TEMP/check"
+          app=$(ls -d "$RUNNER_TEMP"/check/Payload/*.app)
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - --xml "$app" | plutil -p -
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do
+            /usr/libexec/PlistBuddy -c "Print $k" "$app/Info.plist"
+          done
+      - name: Upload to TestFlight
+        if: inputs.upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          K="$HOME/.appstoreconnect/private_keys"; mkdir -p "$K"
+          case "$ASC_KEY_P8" in
+            *BEGIN*) printf '%s\n' "$ASC_KEY_P8" ;;
+            *) printf %s "$ASC_KEY_P8" | base64 -D ;;
+          esac > "$K/AuthKey_$ASC_KEY_ID.p8"
+          xcrun altool --upload-app -t ios -f "$RUNNER_TEMP"/ipa/*.ipa \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          if grep -qE 'UPLOAD FAILED|ERROR' "$RUNNER_TEMP/upload.log"; then exit 1; fi
+      - name: Remove credentials
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/sign.keychain-db" || true
+          rm -rf "$HOME/.appstoreconnect/private_keys" "$RUNNER_TEMP/profiles" "$RUNNER_TEMP/dist.p12"
