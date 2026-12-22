@@ -1,0 +1,52 @@
+# Compiles the Sufficit Phone Android app (upstream app + android/overlay).
+# Validation only: the APK is signed with a throwaway key generated on the
+# runner, so it must never be published or used to update an installed app.
+name: Build Android app (validation)
+
+on:
+  push:
+    branches: [main, 'work/android-app-ci']
+    paths: ['android/**', 'scripts/prepare-android.py', 'scripts/build-android.sh', '.github/workflows/build-android-app.yml']
+  pull_request:
+    paths: ['android/**', 'scripts/prepare-android.py', 'scripts/build-android.sh', '.github/workflows/build-android-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0"
+
+      - name: Build app
+        run: |
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          bash scripts/build-android.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-validation-throwaway-key
+          path: dist-android/*.apk
+          if-no-files-found: error
+          retention-days: 7
