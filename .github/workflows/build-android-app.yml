@@ -1,0 +1,96 @@
+# Compiles the Sufficit Phone Android app (upstream app + android/overlay).
+# Pull requests and main: validation only, signed with a throwaway key.
+# Release tags (workflow_call with signed=true): signed with the official key,
+# read from the "android-release" environment, and checked against its
+# certificate fingerprint before the APK leaves the runner.
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'scripts/prepare-android.py', 'scripts/build-android.sh', '.github/workflows/build-android-app.yml']
+  pull_request:
+    paths: ['android/**', 'scripts/prepare-android.py', 'scripts/build-android.sh', '.github/workflows/build-android-app.yml']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      signed:
+        description: Sign with the official release key
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OFFICIAL_CERT_SHA256: d84be9ed2deb4e6a2d0b78416cf878bcb42d6a1ee773cbfedbb5570d32e271c5
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.signed && 'android-release' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install the official signing key
+        if: ${{ inputs.signed }}
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Chave oficial Android ausente (ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD no ambiente android-release)."
+            exit 1
+          fi
+          umask 077
+          dir="$HOME/.config/sufficit/phone-android-signing"
+          mkdir -p "$dir"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$dir/pilot.jks"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$dir/password"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0"
+
+      - name: Build app
+        run: |
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          bash scripts/build-android.sh
+
+      - name: Check version and official certificate
+        if: ${{ inputs.signed }}
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          apk="dist-android/sufficit-phone-android-$RELEASE_TAG-release.apk"
+          test -f "$apk" || { echo "::error::A versão do APK não corresponde à tag $RELEASE_TAG"; ls dist-android; exit 1; }
+          got=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [ "$got" = "$OFFICIAL_CERT_SHA256" ] || { echo "::error::APK assinado com certificado inesperado: $got"; exit 1; }
+
+      - name: Remove signing files
+        if: ${{ always() && inputs.signed }}
+        run: rm -rf "$HOME/.config/sufficit/phone-android-signing" build-android-app/keystore.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.signed && 'sufficit-phone-android' || 'android-validation-throwaway-key' }}
+          path: dist-android/*.apk
+          if-no-files-found: error
+          retention-days: ${{ inputs.signed && 30 || 7 }}
