@@ -123,6 +123,64 @@ patch_once('Linphone/UI/Main/Fragments/SideMenu.swift',
            '\t\t\t\t\t\tSideMenuEntry(\n\t\t\t\t\t\t\ticonName: "gear",\n',
            '\t\t\t\t\t\tSufficitPresenceEntry()\n\t\t\t\t\t\t\n\t\t\t\t\t\tSideMenuEntry(\n\t\t\t\t\t\t\ticonName: "gear",\n')
 
+# 7) Permissoes: so o que os perfis App Store da Sufficit liberam (sem o grupo do Linphone nem chaves de macOS).
+import plistlib
+def edit_entitlements(rel, fn):
+    f = APP / rel
+    d = plistlib.loads(f.read_bytes())
+    fn(d)
+    f.write_bytes(plistlib.dumps(d, sort_keys=False))
+
+def app_entitlements(d):
+    for k in ('com.apple.developer.aps-environment', 'com.apple.security.app-sandbox',
+              'com.apple.security.files.user-selected.read-only'):
+        d.pop(k, None)
+    k = 'com.apple.security.application-groups'
+    d[k] = [g for g in d[k] if g.startswith('group.' + BUNDLE)]
+    d['aps-environment'] = 'production' if os.environ.get('SUFFICIT_IOS_DISTRIBUTION') == '1' else 'development'
+
+edit_entitlements('Linphone/Linphone.entitlements', app_entitlements)
+
+# 8) Nada do Firebase do Linphone (relatorios de falha iriam para o projeto deles) nem do codigo de
+#    exportacao de criptografia, que pertence ao app deles: a resposta e dada no App Store Connect.
+def drop(t, piece):
+    if piece not in t:
+        raise SystemExit(f'ancora do pbxproj nao encontrada: {piece[:60]!r} (upstream mudou?)')
+    return t.replace(piece, '')
+
+t = (APP / pbx).read_text()
+t = drop(t, '\t\t\t\t\t"USE_CRASHLYTICS=1",\n')
+t = drop(t, ' -DUSE_CRASHLYTICS')
+t = drop(t, '\\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\\"\\n')
+t = drop(t, '\t\t\t\tINFOPLIST_KEY_ITSAppUsesNonExemptEncryption = YES;\n')
+t = drop(t, '\t\t\t\tINFOPLIST_KEY_ITSEncryptionExportComplianceCode = "b5cb085f-772a-4a4f-8c77-5d1332b1f93f";\n')
+t = t.replace('INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "";',
+              'INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Add scheduled meetings to your calendar";')
+
+# 9) Distribuicao: assinatura manual, um perfil por alvo (os pacotes Swift ficam sem perfil).
+PROFILES = {BUNDLE: 'Sufficit Phone App Store'}
+PROFILES.update({f'{BUNDLE}.{x}': f'Sufficit Phone App Store {x}'
+                 for x in ('linphoneExtension', 'msgNotificationService', 'intentsExtension')})
+if os.environ.get('SUFFICIT_IOS_DISTRIBUTION') == '1':
+    import re
+    if not TEAM:
+        raise SystemExit('SUFFICIT_IOS_TEAM_ID obrigatorio para distribuicao')
+    signed = []
+    def sign(m):
+        b = m.group(0)
+        bid = re.search(r'PRODUCT_BUNDLE_IDENTIFIER = "?([\w.]+)"?;', b)
+        if not bid or bid.group(1) not in PROFILES:
+            return b
+        b = re.sub(r'\t*(CODE_SIGN_IDENTITY|PROVISIONING_PROFILE_SPECIFIER)( = |\[)[^\n]*\n', '', b)
+        signed.append(bid.group(1))
+        return b.replace('CODE_SIGN_STYLE = Automatic;',
+                         'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
+                         f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{PROFILES[bid.group(1)]}";', 1)
+    t = re.sub(r'isa = XCBuildConfiguration;.*?\n\t\t\};', sign, t, flags=re.S)
+    if sorted(signed) != sorted(list(PROFILES) * 2) or t.count('CODE_SIGN_STYLE = Manual;') != 8:
+        raise SystemExit(f'assinatura nao aplicada a todos os alvos: {signed}')
+(APP / pbx).write_text(t)
+
 overlay = ROOT / 'ios' / 'overlay'
 for f in overlay.rglob('*'):
     if f.is_file():
