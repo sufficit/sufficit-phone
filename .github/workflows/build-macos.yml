@@ -112,7 +112,19 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          brew install doxygen graphviz nasm yasm meson ninja
+          BREW_PKGS="doxygen nasm yasm ninja"
+          PIP_PKGS="pystache six cython pdoc"
+          # graphviz só gera a documentação do mediastreamer2 (opcional). No
+          # Intel o Homebrew não tem mais binários prontos das dependências
+          # dele e compila tudo do zero (LLVM, Rust...), o que leva horas.
+          if [ "$(uname -m)" != "x86_64" ]; then
+            BREW_PKGS="$BREW_PKGS graphviz meson"
+          else
+            # O meson do Homebrew exige python@3.15, compilado do zero no Intel
+            # e cujo "brew link" falha por conflito com o Python do runner.
+            PIP_PKGS="$PIP_PKGS meson"
+          fi
+          brew install $BREW_PKGS
           PIP_ARGS="--break-system-packages"
           SITE_EXPR='import sysconfig; print(sysconfig.get_paths()["purelib"])'
           if [ "$(uname -m)" = "x86_64" ]; then
@@ -123,7 +135,8 @@ jobs:
             echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
             export PATH="$(python3 -m site --user-base)/bin:$PATH"
           fi
-          python3 -m pip install $PIP_ARGS pystache six cython pdoc
+          python3 -m pip install $PIP_ARGS $PIP_PKGS
+          meson --version
           # O generate do app roda CMake com o Python do hostedtoolcache; exporta
           # PYTHONPATH para que qualquer interpretador encontre os módulos.
           SITE=$(python3 -c "$SITE_EXPR")

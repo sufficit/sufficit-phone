@@ -7,6 +7,8 @@
 
 #include <QDebug>
 #include <QDesktopServices>
+#include <QGuiApplication>
+#include <QWindow>
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +17,11 @@
 #include <QSettings>
 #include <QSysInfo>
 #include <QUrl>
+
+// Brings the Sufficit Phone window back in front of the browser once the login
+// returns. Defined at the end of this file, after the Win32 header, so that
+// header's macros never reach the Qt code above.
+static void bringAppToFront();
 
 SufficitOAuth::SufficitOAuth(QObject *parent) : QObject(parent) {
 	mNetwork = new QNetworkAccessManager(this);
@@ -138,6 +145,12 @@ void SufficitOAuth::deleteRefreshToken() {
 bool SufficitOAuth::ensureReplyHandlerListening() {
 	if (!mReplyHandler) {
 		mReplyHandler = new QOAuthHttpServerReplyHandler(QHostAddress::LocalHost, REDIRECT_PORT, this);
+		// The page the browser shows after the redirect: Qt's default text gives a lay user no hint that the
+		// login already finished and that the next step is back in the app.
+		mReplyHandler->setCallbackText(QStringLiteral(
+		    "<div style=\"font-family:sans-serif;text-align:center;padding:48px 16px\">"
+		    "<h2>Login conclu&iacute;do</h2>"
+		    "<p>Pode fechar esta aba e voltar ao <b>Sufficit Phone</b>.</p></div>"));
 	} else if (!mReplyHandler->isListening()) {
 		mReplyHandler->listen(QHostAddress::LocalHost, REDIRECT_PORT);
 	}
@@ -161,6 +174,8 @@ void SufficitOAuth::failLogin(const QString &reason) {
 	if (!mLoggingIn) return;
 	if (mReplyHandler) mReplyHandler->close();
 	setLoggingIn(false);
+	// The failure message is in the app, not in the browser the user is looking at.
+	bringAppToFront();
 	emit loginFailed(reason);
 }
 
@@ -297,8 +312,13 @@ void SufficitOAuth::onGranted() {
 	// The loopback listener is needed only for the authorization callback.
 	// Releasing the fixed port also lets another app instance authenticate.
 	if (mReplyHandler) mReplyHandler->close();
+	const bool interactive = mLoggingIn;
 	setLoggingIn(false);
 	setResuming(false);
+
+	// After an interactive login the browser is in front and the app sat behind it, so the user believed the
+	// login had hung (2026-12-21). Bring the window back; a silent refresh must never steal the focus.
+	if (interactive) bringAppToFront();
 
 	if (mAccessToken.isEmpty()) {
 		qWarning() << "[SufficitOAuth] no access token in the grant";
@@ -534,4 +554,47 @@ void SufficitOAuth::flushPendingPresence() {
 		// 502: some voice node did not apply it; the next status change retries.
 		qWarning() << "[SufficitOAuth] presence not stored, HTTP" << status << reply->errorString();
 	});
+}
+
+// -----------------------------------------------------------------------------
+// Window activation
+// -----------------------------------------------------------------------------
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
+static void bringAppToFront() {
+	for (QWindow *window : QGuiApplication::topLevelWindows()) {
+		if (!window || !window->isVisible()) continue;
+		if ((window->flags() & Qt::WindowType_Mask) != Qt::Window) continue; // skip popups, tooltips, menus
+		if (window->windowStates() & Qt::WindowMinimized) window->showNormal();
+		window->raise();
+		window->requestActivate();
+#ifdef Q_OS_WIN
+		// Windows refuses SetForegroundWindow to a background process while the browser owns the foreground;
+		// requestActivate alone only flashes the taskbar button. Attaching to the foreground thread's input
+		// for the duration of the call is the documented way to hand the focus over.
+		HWND hwnd = reinterpret_cast<HWND>(window->winId());
+		HWND foreground = GetForegroundWindow();
+		const DWORD foregroundThread = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
+		const DWORD currentThread = GetCurrentThreadId();
+		const bool attached = foregroundThread && foregroundThread != currentThread &&
+		                      AttachThreadInput(foregroundThread, currentThread, TRUE);
+		ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
+		BringWindowToTop(hwnd);
+		SetForegroundWindow(hwnd);
+		if (attached) AttachThreadInput(foregroundThread, currentThread, FALSE);
+#endif
+		// Where the OS still refuses the activation, at least ask for attention.
+		window->alert(0);
+		qInfo() << "[SufficitOAuth] window brought to front after the browser login";
+		return;
+	}
 }

@@ -100,6 +100,7 @@ class SufficitLoginActivity : AppCompatActivity() {
         setIntent(intent)
         // Return from the browser (sufficitphone://login): nothing to parse,
         // the loopback listener already received the authorization response.
+        SufficitLoginService.clearLoginDone(this)
         render()
     }
 
@@ -181,6 +182,7 @@ class SufficitLoginActivity : AppCompatActivity() {
     }
 
     private fun openMain() {
+        SufficitLoginService.clearLoginDone(this)
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
         finish()
     }
