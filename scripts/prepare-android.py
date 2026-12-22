@@ -5,8 +5,8 @@ import subprocess
 import re
 import shutil
 
-VERSION_NAME = '0.2.8-pilot'
-VERSION_CODE = 10
+VERSION_NAME = '0.2.9-pilot'
+VERSION_CODE = 11
 
 root = Path(__file__).resolve().parents[1]
 app = root / 'build-android-app'
