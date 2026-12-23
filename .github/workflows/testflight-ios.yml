@@ -117,7 +117,8 @@ jobs:
           esac > "$K/AuthKey_$ASC_KEY_ID.p8"
           xcrun altool --upload-app -t ios -f "$RUNNER_TEMP"/ipa/*.ipa \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/upload.log"
-          if grep -qE 'UPLOAD FAILED|ERROR' "$RUNNER_TEMP/upload.log"; then exit 1; fi
+          # O altool do Xcode 27 imprime linhas ERROR inofensivas mesmo quando o envio da certo.
+          grep -q 'UPLOAD SUCCEEDED' "$RUNNER_TEMP/upload.log" || { echo 'envio nao confirmado; consulte o App Store Connect antes de repetir'; exit 1; }
       - name: Remove credentials
         if: always()
         run: |
