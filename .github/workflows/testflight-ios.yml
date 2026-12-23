@@ -23,6 +23,8 @@ jobs:
     # A Apple exige o SDK iOS 27 nos envios a partir de abril/2027 (ITMS-90725).
     runs-on: xcode-27
     timeout-minutes: 120
+    outputs:
+      build: ${{ steps.build.outputs.number }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       SUFFICIT_IOS_DISTRIBUTION: '1'
@@ -30,6 +32,8 @@ jobs:
       SUFFICIT_IOS_BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
       SUFFICIT_IOS_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
+      - id: build
+        run: echo "number=$SUFFICIT_IOS_BUILD" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { submodules: false, persist-credentials: false }
       - name: Prepare Sufficit Phone iOS sources
@@ -124,3 +128,11 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/sign.keychain-db" || true
           rm -rf "$HOME/.appstoreconnect/private_keys" "$RUNNER_TEMP/profiles" "$RUNNER_TEMP/dist.p12"
+  processing:
+    needs: testflight
+    if: inputs.upload
+    uses: ./.github/workflows/testflight-status.yml
+    with:
+      version: ${{ inputs.version }}
+      build: ${{ needs.testflight.outputs.build }}
+    secrets: inherit

@@ -1,13 +1,15 @@
 # Primeira distribuição do Sufficit Phone para iPhone
 
-Distribuir o Sufficit Phone pelo TestFlight e depois pela App Store no Brasil. O caminho de assinatura é o Xcode no Mac de CI. O trabalho de compilação em Linux segue no [plano de build iOS em Linux](PLAN-IOS-LINUX-FULL-APP.md).
+Distribuir o Sufficit Phone pelo TestFlight e depois pela App Store no Brasil. A assinatura e o envio rodam no GitHub, conforme [IOS.md](IOS.md). O trabalho de compilação em Linux segue no [plano de build iOS em Linux](PLAN-IOS-LINUX-FULL-APP.md).
 
 **Decisão de publicação.** Por enquanto, publicar o Phone pela equipe **Felipe Almeman** (`3V4M2V36PY`). A Apple aceitou a solicitação de inscrição da Sufficit em 07/12/2026. O e-mail orientou a concluir o contrato e o pagamento. Em 09/12/2026, o portal da Apple ainda mostrava a associação da Sufficit como **Pendente**.
 
 1. Concluído — Preparar a fonte de um commit em diretório temporário no Mac autorizado, conferir a configuração de dispositivo e produzir o archive para iPhoneOS.
-2. Bloqueado pelo acesso ao portal de assinatura — Confirmar os quatro App IDs e suas capacidades na equipe do Felipe, preparar os perfis App Store e gerar um IPA assinado.
-3. Parcial — O formulário de criação está liberado. Falta criar a ficha, carregar o IPA no TestFlight e verificar o build processado. Testar login, provisionamento, chamadas e toque com tela bloqueada em iPhone.
+2. Concluído — App IDs, perfis App Store e IPA assinado, pelo workflow `testflight-ios.yml` em máquina do GitHub.
+3. Parcial — Ficha criada e pacotes entregues ao TestFlight: 0.2.9 (1.4) em 22/12/2026 e 0.2.9 (3.3), com o SDK iOS 27.2, em 23/12/2026. Falta testar login, provisionamento, chamadas e toque com tela bloqueada em iPhone.
 4. Pendente — Completar a ficha, enviar para revisão e confirmar disponibilidade pública no Brasil após aprovação.
+
+As seções abaixo registram a preparação, até 09/12/2026.
 
 ## Retomada
 
