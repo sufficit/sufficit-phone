@@ -142,7 +142,9 @@ def app_entitlements(d):
 edit_entitlements('Linphone/Linphone.entitlements', app_entitlements)
 
 # 8) Nada do Firebase do Linphone (relatorios de falha iriam para o projeto deles) nem do codigo de
-#    exportacao de criptografia, que pertence ao app deles: a resposta e dada no App Store Connect.
+#    exportacao de criptografia, que pertence ao app deles. NO repete a declaracao feita no App Store
+#    Connect em 23/12/2026: algoritmos padrao, sem distribuicao na Franca, nenhum documento exigido.
+#    Refazer a declaracao antes de distribuir na Franca ou de mudar a criptografia do app.
 def drop(t, piece):
     if piece not in t:
         raise SystemExit(f'ancora do pbxproj nao encontrada: {piece[:60]!r} (upstream mudou?)')
@@ -152,7 +154,9 @@ t = (APP / pbx).read_text()
 t = drop(t, '\t\t\t\t\t"USE_CRASHLYTICS=1",\n')
 t = drop(t, ' -DUSE_CRASHLYTICS')
 t = drop(t, '\\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\\"\\n')
-t = drop(t, '\t\t\t\tINFOPLIST_KEY_ITSAppUsesNonExemptEncryption = YES;\n')
+declared = 'INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = '
+drop(t, declared + 'YES;')  # so confere que a ancora existe
+t = t.replace(declared + 'YES;', declared + 'NO;')
 t = drop(t, '\t\t\t\tINFOPLIST_KEY_ITSEncryptionExportComplianceCode = "b5cb085f-772a-4a4f-8c77-5d1332b1f93f";\n')
 t = t.replace('INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "";',
               'INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Add scheduled meetings to your calendar";')
