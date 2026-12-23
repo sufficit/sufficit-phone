@@ -20,9 +20,11 @@ concurrency:
 jobs:
   testflight:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    # A Apple exige o SDK iOS 27 nos envios a partir de abril/2027 (ITMS-90725).
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       SUFFICIT_IOS_DISTRIBUTION: '1'
       SUFFICIT_IOS_VERSION: ${{ inputs.version }}
       SUFFICIT_IOS_BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
@@ -93,6 +95,11 @@ jobs:
           codesign -d --entitlements - --xml "$app" | plutil -p -
           for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do
             /usr/libexec/PlistBuddy -c "Print $k" "$app/Info.plist"
+          done
+          for p in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
+            sdk=$(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$p")
+            echo "${p#"$app"/}: $sdk"
+            [[ "$sdk" =~ ^iphoneos([0-9]+)\. && ${BASH_REMATCH[1]} -ge 27 ]] || { echo "SDK antigo: $sdk"; exit 1; }
           done
       - name: Upload to TestFlight
         if: inputs.upload

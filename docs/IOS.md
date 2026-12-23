@@ -22,7 +22,7 @@ Na conta Apple (developer.apple.com / App Store Connect):
 4. Chave APNs (.p8) para push de chamadas (VoIP/PushKit).
 5. Secrets no GitHub: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_DIST_P12_B64`, `APPLE_DIST_P12_PASSWORD` e `IOS_PROFILES_TGZ_B64` (tar.gz dos quatro perfis App Store).
 
-Envio: workflow manual **iOS TestFlight** (`testflight-ios.yml`), somente na `main`, em Mac do GitHub.
+Envio: workflow manual **iOS TestFlight** (`testflight-ios.yml`), somente na `main`, em Mac do GitHub (imagem `xcode-27`, Xcode 27.2). O envio recusa pacotes com SDK anterior ao iOS 27, que a Apple exige a partir de abril de 2027.
 
 ## Já no código (overlay)
 - Login Sufficit obrigatório (`ios/overlay/Linphone/SufficitAuth.swift`, `SufficitLoginView.swift`): OAuth PKCE com redirect loopback, refresh token no Keychain, registro da instalação, espera do ramal (botão "Abrir Meu Provisionamento", sem indicador de carregamento), provisionamento de uso único, heartbeat `ios` e NOTIFY `check-sync`.
