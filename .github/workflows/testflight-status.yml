@@ -1,0 +1,28 @@
+# Consulta o processamento de um build na Apple. Nunca envia nada.
+name: iOS TestFlight status
+on:
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+      build: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      version: { description: Versao exibida (X.Y.Z), required: true }
+      build: { description: Build enviado (ex. 3.3), required: true }
+permissions:
+  contents: read
+jobs:
+  status:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: false, persist-credentials: false, sparse-checkout: scripts }
+      - run: node scripts/testflight-status.mjs "$VERSION" "$BUILD"
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

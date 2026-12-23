@@ -11,18 +11,13 @@ original e aplica `ios/overlay`).
 - Nome exibido: Sufficit Phone; ícone B (`branding/icon/sufficit-phone-light.svg`).
 - Equipe Apple para publicação: Felipe Almeman (`3V4M2V36PY`), conforme a decisão vigente registrada no plano de distribuição.
 
-## Pendências para assinar e distribuir (TestFlight)
-Na conta Apple (developer.apple.com / App Store Connect):
-1. App ID `com.sufficit.phone` (+ extensões `.linphoneExtension`,
-   `.msgNotificationService`, `.intentsExtension`) com Push Notifications,
-   App Groups e Associated Domains.
-2. App Groups `group.com.sufficit.phone.msgNotification` e
-   `group.com.sufficit.phone.linphoneExtension`.
-3. Chave da API do App Store Connect (.p8, Key ID, Issuer ID) para o CI.
-4. Chave APNs (.p8) para push de chamadas (VoIP/PushKit).
-5. Secrets no GitHub: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_DIST_P12_B64`, `APPLE_DIST_P12_PASSWORD` e `IOS_PROFILES_TGZ_B64` (tar.gz dos quatro perfis App Store).
+## Assinatura e envio (TestFlight)
+Credenciais nos secrets do GitHub: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_DIST_P12_B64`, `APPLE_DIST_P12_PASSWORD` e `IOS_PROFILES_TGZ_B64` (tar.gz dos perfis App Store do app e das três extensões).
 
 Envio: workflow manual **iOS TestFlight** (`testflight-ios.yml`), somente na `main`, em Mac do GitHub (imagem `xcode-27`, Xcode 27.2). O envio recusa pacotes com SDK anterior ao iOS 27, que a Apple exige a partir de abril de 2027.
+
+- Depois do envio, o job `processing` espera a Apple e mostra os avisos dela. Para consultar de novo sem enviar: workflow **iOS TestFlight status** (`testflight-status.yml`), com a versão e o build.
+- Sem máquina `xcode-27` livre, o GitHub encerra o job sem executar nenhuma etapa; `ios-retry.yml` repete até cinco vezes. Qualquer outra falha pede leitura do log antes de repetir, porque o pacote pode já ter sido entregue.
 
 ## Já no código (overlay)
 - Login Sufficit obrigatório (`ios/overlay/Linphone/SufficitAuth.swift`, `SufficitLoginView.swift`): OAuth PKCE com redirect loopback, refresh token no Keychain, registro da instalação, espera do ramal (botão "Abrir Meu Provisionamento", sem indicador de carregamento), provisionamento de uso único, heartbeat `ios` e NOTIFY `check-sync`.
@@ -33,4 +28,4 @@ Envio: workflow manual **iOS TestFlight** (`testflight-ios.yml`), somente na `ma
 - Disponibilidade (`SufficitPresence.swift`): "Disponível" / "Não perturbe" no menu lateral, enviada ao PBX pela API de presença do EndPoints (dispositivo `pjsip`); em "Não perturbe" o app também recusa chamadas que chegarem.
 
 ## A fazer
-Assinatura de distribuição, envio ao TestFlight e teste em iPhone real, incluindo chamadas com tela bloqueada via push APNs.
+Teste em iPhone real, incluindo chamadas com tela bloqueada via push APNs.
