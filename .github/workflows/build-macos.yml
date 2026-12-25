@@ -164,6 +164,26 @@ jobs:
           modules: 'qtmultimedia qtnetworkauth qtshadertools'
           cache: true
 
+      # Only main writes the cache: tags and pull requests can read it, and the
+      # repository cache quota (10 GB) is not spent on copies nobody reuses.
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        timeout-minutes: 15
+        with:
+          # Homebrew has no prebuilt bottles for Intel any more and would build
+          # ccache's dependencies from source for hours; use the official binary.
+          install: ${{ matrix.arch == 'x86_64' && 'binary' || 'detect' }}
+          key: macos-${{ matrix.arch }}
+          max-size: 1G
+          save: ${{ github.ref == 'refs/heads/main' }}
+
+      # Environment variables also reach the SDK's external CMake projects.
+      - name: Use ccache in every CMake project
+        run: |
+          for lang in C CXX OBJC OBJCXX; do
+            echo "CMAKE_${lang}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          done
+
       - name: Compute versions
         run: |
           APP_VERSION=$(bash .github/scripts/app-version.sh)

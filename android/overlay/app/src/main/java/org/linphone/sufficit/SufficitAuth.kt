@@ -347,6 +347,7 @@ object SufficitAuth {
                         .addCategory(Intent.CATEGORY_BROWSABLE)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     appContext.startActivity(intent)
+                    diag("[login] 1/4 browser opened")
                 } catch (e: Exception) {
                     Log.e("$TAG Could not open the browser: $e")
                     fail("Nenhum navegador disponível para entrar na conta Sufficit.")
@@ -355,6 +356,8 @@ object SufficitAuth {
             }
 
             val callback = waitForCallback(server, attempt) ?: return
+            // Presence only: the code and the state are never logged.
+            diag("[login] 2/4 browser returned: code=${callback.containsKey("code")} error=${callback.containsKey("error")}")
             if (attempt != loginAttempt) return
 
             val error = callback["error"]
@@ -390,6 +393,7 @@ object SufficitAuth {
                         "code_verifier" to verifier
                     )
                 )
+                diag("[login] 4/4 session exchange: $ok")
                 if (ok == TokenResult.OK) {
                     state.postValue(State.REGISTERING)
                     registerInstallation()
@@ -494,6 +498,7 @@ object SufficitAuth {
             } catch (e: Exception) {
                 Log.w("$TAG Could not bring the app to the front: $e")
             }
+            diag("[login] 3/4 asked Android to show the app; notice posted")
             SufficitLoginService.notifyLoginDone(appContext)
         }
     }
@@ -506,7 +511,7 @@ object SufficitAuth {
             "<h2>Login concluído</h2><p>Toque no botão abaixo para voltar ao Sufficit Phone.</p>" +
             "<p><a href=\"$RETURN_INTENT\" style=\"display:inline-block;padding:16px 32px;font-size:18px;" +
             "background:#0b5cad;color:#fff;border-radius:8px;text-decoration:none\">" +
-            "Abrir o Sufficit Phone</a></p>" +
+            "Voltar ao Sufficit Phone</a></p>" +
             "<p><a href=\"$RETURN_SCHEME://login\">Se o botão não funcionar, toque aqui</a></p>" +
             "<script>setTimeout(function(){location.href='$RETURN_INTENT'},300)</script>" +
             "</body></html>"
@@ -822,6 +827,7 @@ object SufficitAuth {
     // ---------------------------------------------------------------------
 
     private fun fail(reason: String) {
+        diag("[login] failed in state ${state.value}")
         SufficitLoginService.stop(appContext)
         message.postValue(reason)
         state.postValue(State.FAILED)

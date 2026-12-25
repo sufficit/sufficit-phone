@@ -48,7 +48,7 @@ export ANDROID_HOME=/caminho/do/android-sdk
 
 O script prepara o upstream em `build-android-app`, aplica nome/pacote/versão e fixa o SDK. A configuração Firebase upstream é removida; não pertence à Sufficit. O APK assinado e SHA256SUMS ficam em `dist-android/`.
 
-A chave de piloto e senha ficam em `$HOME/.config/sufficit/phone-android-signing`, fora dos fontes, com permissões restritas. Preservar essa chave para instalar atualizações sobre o mesmo pacote; não usar uma chave diferente silenciosamente. Não é assinatura da Play Store. O arquivo temporário keystore.properties do checkout de build não deve entrar no pacote de fontes ou no Git.
+A chave de piloto e senha ficam em `$HOME/.config/sufficit/phone-android-signing`, fora dos fontes, com permissões restritas. Preservar essa chave para instalar atualizações sobre o mesmo pacote; não usar uma chave diferente silenciosamente. Não é assinatura da Play Store. Nas tags de release, o GitHub assina o APK com a mesma chave, lida do ambiente protegido `android-release` (`ANDROID_KEYSTORE_B64` e `ANDROID_KEYSTORE_PASSWORD`), e confere a impressão digital do certificado antes de publicar. O arquivo temporário keystore.properties do checkout de build não deve entrar no pacote de fontes ou no Git.
 
 ## Uso no teste de atendimento
 

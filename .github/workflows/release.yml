@@ -1,7 +1,7 @@
 # Builds and publishes every client asset for a version tag.
-# Desktop jobs produce native installers. The Android APK is signed locally with
-# the release key (not stored in GitHub) and attached to the same release
-# afterwards; iOS has no signed IPA until the Apple credentials exist.
+# Everything goes to a draft first. The draft only becomes public (and Latest)
+# when every required installer is there; otherwise the public version stays
+# as it was. iOS is distributed through TestFlight (testflight-ios.yml).
 name: Release
 
 on:
@@ -28,8 +28,17 @@ jobs:
   macos:
     uses: ./.github/workflows/build-macos.yml
 
+  android:
+    uses: ./.github/workflows/build-android-app.yml
+    with:
+      signed: true
+    secrets: inherit
+
   publish:
-    needs: [linux, windows, macos]
+    needs: [linux, windows, macos, android]
+    # Also runs with a missing platform, to keep the draft up to date; the last
+    # step refuses to publish an incomplete release.
+    if: ${{ !cancelled() && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out packaging scripts
@@ -134,8 +143,8 @@ jobs:
           - Linux: AppImage, Debian .deb, RPM .rpm and portable .tar.gz (x86_64)
 
           ### Celular
-          - Android: APK assinado (sufficit-phone-android-*.apk), anexado a esta release
-          - iOS: ainda sem IPA assinado (aguardando credenciais Apple / TestFlight)
+          - Android: APK assinado (sufficit-phone-android-*.apk)
+          - iOS: distribuído pelo TestFlight, fora desta página
 
           SHA-256 checksums for every asset are included in the SHA256SUMS file.
           NOTES
@@ -144,17 +153,27 @@ jobs:
           if ! [[ "$tag" =~ ^0\.[0-9]+\.[0-9]+(-pilot)?$ ]]; then
             echo "::error::Tag fora do padrão 0.Y.Z[-pilot]: $tag"; exit 1
           fi
-          # Pilot é o canal atual de distribuição: publica como release normal
-          # e marca Latest, para que o atualizador e a página apontem para ela.
-          pre=(--latest)
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
-            gh release edit "$tag" --prerelease=false --latest
           else
-            gh release create "$tag" "${pre[@]}" dist/* \
+            gh release create "$tag" --draft dist/* \
               --title "Sufficit Phone $tag" \
               --verify-tag \
               --notes-file "$notes" \
               --generate-notes
           fi
+          # Publica só com todos os instaladores. Pilot é o canal atual: sai como
+          # release normal e Latest, para o atualizador e a página.
+          missing=()
+          for f in sufficit-phone-win64.exe sufficit-phone-macos.dmg sufficit-phone-macos-intel.dmg \
+                   sufficit-phone-x86_64.AppImage "sufficit-phone-android-$tag-release.apk" SHA256SUMS; do
+            [ -f "dist/$f" ] || missing+=("$f")
+          done
+          for ext in deb rpm tar.gz; do
+            compgen -G "dist/*.$ext" >/dev/null || missing+=("*.$ext")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Release $tag incompleta, mantida sem publicar. Faltam: ${missing[*]}"; exit 1
+          fi
+          gh release edit "$tag" --draft=false --prerelease=false --latest
           gh release view "$tag" --json tagName,isPrerelease,assets --jq '{tag: .tagName, prerelease: .isPrerelease, assets: [.assets[].name]}'

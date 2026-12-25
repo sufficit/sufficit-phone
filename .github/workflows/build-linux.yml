@@ -85,6 +85,7 @@ jobs:
         with:
           key: linux
           max-size: 2G
+          save: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Compute versions
         run: |

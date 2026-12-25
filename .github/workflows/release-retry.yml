@@ -1,0 +1,28 @@
+# GitHub sometimes cancels a macOS job because no runner was available. That is
+# not a build failure: run it again, at most twice. Real failures (a job that
+# executed at least one step) are never retried here.
+name: Retry release without runner
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: ${{ github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3 }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[]' | jq -s .)
+          starved=$(jq '[.[] | select(.conclusion=="cancelled" and ((.steps // [])|length)==0)] | length' <<<"$jobs")
+          echo "Jobs cancelados sem máquina: $starved"
+          if [ "$starved" -gt 0 ]; then gh run rerun "$RUN_ID" --failed; fi
